@@ -1,0 +1,11 @@
+features: 550
+min_inliers: 12
+ransac_px: 2.5
+min_depth: 0.3
+max_depth: 6.0
+quality: 0.012
+min_spacing: 10
+window: 21
+fb_px: 1.0
+pyramid_levels: 3
+

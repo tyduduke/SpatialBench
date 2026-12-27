@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpatialBench · RGB-D benchmark summary</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f7f8; color: #19364a; font: 14px/1.6 system-ui, sans-serif; }
+    main { max-width: 1320px; margin: auto; padding: clamp(12px, 3vw, 40px); }
+    header, section { padding: clamp(14px, 2vw, 26px); border-radius: 12px; margin-bottom: 18px; }
+    header { color: white; background: #123148; border-top: 5px solid #27b7aa; }
+    header small { color: #85dfd1; letter-spacing: .18em; font-weight: 700; }
+    h1 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; margin: 10px 0 18px; }
+    h2 { font-size: 18px; margin: 0 0 12px; }
+    header p { color: #d4e2eb; }
+    dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+    dl div { display: flex; gap: 8px; align-items: baseline; }
+    dd { margin: 0; font-size: 19px; font-weight: 650; }
+    section { background: white; border: 1px solid #dce5e9; }
+    p, footer { color: #506779; margin: 12px 0 0; overflow-wrap: anywhere; }
+    .scroll { overflow: auto; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    td, th { text-align: right; border-bottom: 1px solid #e1e9ea; padding: 10px 8px; }
+    th { font-size: 12px; background: #edf6f5; color: #215e59; }
+    tr > :nth-child(-n+2) { text-align: left; }
+    td:nth-child(2) { font-weight: 600; }
+    tbody tr:hover { background: #f7fafb; }
+    b, .warn { color: #974a23; }
+    .SUCCESS { color: #007365; }
+    details { margin-top: 16px; }
+    summary { cursor: pointer; font-weight: 600; color: #006c61; }
+    details[open] summary { margin-bottom: 12px; }
+    footer { font-size: 13px; }
+    @media print {
+      body, main, header, section { background: white; margin: 0; padding: 6px; }
+      header, header small, header p { color: #123148; }
+      th, td { font-size: 9px; padding: 5px 3px; }
+      .scroll { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+{% macro val(r, k, n=3) -%}
+  {{ ('%.' ~ n ~ 'f')|format(r[k]) if r.get(k) is number else '—' }}
+{%- endmacro %}
+{% macro id(r) %}
+  <td>{{ r.dataset }}</td>
+  <td>{{ r.algorithm }}{% if data.config.repetitions > 1 %} · {{ r.repeat }}{% endif %}</td>
+{% endmacro %}
+{% set p = data.config.evaluation %}
+<main>
+  <header>
+    <small>SPATIALBENCH &nbsp; / &nbsp; RGB-D</small>
+    <h1>Trajectory benchmark summary</h1>
+    <dl>
+      <div><dt>Sequences</dt><dd>{{ data.datasets|length }}</dd></div>
+      <div><dt>Runs</dt><dd>{{ rows|length }}</dd></div>
+      <div><dt>Full tracking</dt><dd>{{ success }}</dd></div>
+      <div><dt>Partial tracking</dt><dd>{{ partial }}</dd></div>
+      <div><dt>Incomplete</dt><dd>{{ rows|length - success - partial }}</dd></div>
+    </dl>
+    <p>{{ p.alignment|upper }} alignment &nbsp;·&nbsp; {{ p.association }} timestamp matching
+      &nbsp;·&nbsp; RPE interval {{ p.delta }} {{ p.interval }}
+      &nbsp;·&nbsp; Gap threshold {{ p.max_gap_ns / 1000000 }} ms</p>
+  </header>
+
+  <section aria-labelledby="accuracy">
+    <h2 id="accuracy">Accuracy and tracking</h2>
+    <div class="scroll">
+      <table aria-labelledby="accuracy">
+        <thead>
+          <tr>
+            <th>Dataset</th><th>Algorithm</th><th>Status</th><th>Tracked / input</th>
+            <th>Tracked (%)</th><th>Losses</th><th>Scored</th>
+            <th>ATE (m)</th><th>RPE (m)</th><th>RPE (°)</th><th>Pairs</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            {{ id(r) }}
+            <td><b class="{{ r.status }}">{{ r.status }}</b></td>
+            <td>{{ r.get('tracked', '—') }} / {{ r.get('frames', '—') }}</td>
+            <td>{{ val(r, 'tracking_pct', 1) }}</td>
+            <td>{{ r.get('losses', '—') }}</td>
+            <td>{{ r.get('matched', '—') }}</td>
+            <td>{{ val(r, 'ate_m', 4) }}</td>
+            <td>{{ val(r, 'rpe_m', 4) }}</td>
+            <td>{{ val(r, 'rpe_deg') }}</td>
+            <td>{{ r.get('pairs', '—') }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>Errors are root mean square errors (RMSE). Tracking coverage uses synchronized RGB-D frames.
+      Keyframe SLAM scores use the final trajectory. The online trajectory is saved separately.
+      A dash indicates an unavailable value.</p>
+    {% if rows|selectattr('common_count', 'defined')|list %}
+    <details>
+      <summary id="shared">Errors on shared samples</summary>
+      <div class="scroll">
+        <table aria-labelledby="shared">
+          <thead>
+            <tr>
+              <th>Dataset</th><th>Algorithm</th><th>Shared frames</th><th>Shared pairs</th>
+              <th>ATE (m)</th><th>RPE (m)</th><th>RPE (°)</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for r in rows if r.get('common_count') %}
+            <tr>
+              {{ id(r) }}
+              <td>{{ r.common_count }}</td>
+              <td>{{ r.common_pairs }}</td>
+              <td>{{ val(r, 'common_ate_m', 4) }}</td>
+              <td>{{ val(r, 'common_rpe_m', 4) }}</td>
+              <td>{{ val(r, 'common_rpe_deg') }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p>For each sequence and trial, SpatialBench refits alignment on reference timestamps shared
+        by all scorable runs and evaluates the same relative motion intervals.</p>
+    </details>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="performance">
+    <h2 id="performance">Runtime and resource use</h2>
+    <div class="scroll">
+      <table aria-labelledby="performance">
+        <thead>
+          <tr>
+            <th>Dataset</th><th>Algorithm</th><th>Time (s)</th><th>FPS</th><th>Real-time factor</th>
+            <th>Mean (ms/frame)</th><th>P95 (ms/frame)</th><th>CPU (%)</th><th>Peak RSS (MiB)</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            {{ id(r) }}
+            {% for k in ['seconds', 'fps', 'rtf', 'mean_ms', 'p95_ms', 'cpu_pct', 'peak_mib'] %}
+            <td>{{ val(r, k, 2) }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>Elapsed time includes startup, data loading and optimization. The real-time factor is the
+      input duration divided by elapsed time. CPU and memory measurements cover the process tree.
+      One fully occupied CPU core corresponds to 100%.</p>
+  </section>
+
+  {% for r in rows %}
+    {% if r.get('error') %}
+    <p class="warn">{{ r.dataset }} · {{ r.algorithm }} · {{ r.error }}</p>
+    {% endif %}
+    {% for w in r.get('warnings', []) %}
+    <p class="warn">{{ r.dataset }} · {{ r.algorithm }} · {{ w }}</p>
+    {% endfor %}
+  {% endfor %}
+  <footer>
+    {% for name, m in data.datasets.items() if m.get('paired') %}
+    <p>{{ name }} · RGB {{ m.rgb_rows }} / Depth {{ m.depth_rows }} / Synchronized {{ m.paired }}
+      · Maximum time difference {{ val(m, 'max_skew_ms') }} ms
+      · Ground-truth quaternions normalized {{ m.get('gt_renormalized', '—') }}</p>
+    {% endfor %}
+  </footer>
+</main>
+</body>
+</html>

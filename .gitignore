@@ -1,0 +1,33 @@
+.venv/
+__pycache__/
+*.egg-info/
+*.py[cod]
+.coverage*
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+build/
+dist/
+results/
+pytest-of-*/
+data/cache/
+data/datasets/
+data/demo/
+data/inputs/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor settings, OS metadata, and local logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log

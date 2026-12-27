@@ -1,0 +1,17 @@
+features: 1400
+ratio: 0.78
+min_inliers: 12
+ransac_px: 3.0
+min_depth: 0.3
+max_depth: 6.0
+keyframe_m: 0.11
+keyframe_deg: 9
+max_keyframe_interval: 14
+local_keyframes: 3
+loop_separation: 5
+loop_candidates: 4
+loop_inliers: 32
+loop_distance_m: 0.5
+loop_rotation_deg: 25
+graph_iterations: 25
+

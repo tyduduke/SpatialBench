@@ -1,0 +1,21 @@
+project: ..
+pool: data/datasets
+output: results
+timeout_s: 600
+continue_on_error: true
+seed: 42
+repetitions: 1
+algorithms:
+  - {name: orb_vo, driver: drivers/orb_vo.sh, config: configs/algorithms/orb_vo.yaml, enabled: true}
+  - {name: klt_vo, driver: drivers/klt_vo.sh, config: configs/algorithms/klt_vo.yaml, enabled: true}
+  - {name: keyframe_slam, driver: drivers/keyframe_slam.sh, config: configs/algorithms/keyframe_slam.yaml, enabled: true}
+evaluation:
+  alignment: se3
+  association: nearest
+  tolerance_ns: 20000000
+  max_gap_ns: 150000000
+  metrics: [ate, rpe]
+  interval: seconds
+  delta: 1.0
+  endpoint_tolerance: 0.02
+

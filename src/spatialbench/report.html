@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpatialBench · {{ data.get('config',{}).get('name','Trajectory evaluation') }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#18354b;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px}header,section{border-radius:10px;padding:clamp(14px,3vw,36px);margin-bottom:18px;background:white}
+header{background:#123148;color:white;border-top:6px solid #27b7aa}header small{letter-spacing:3px;font-weight:700;color:#85dfd1}
+h1,h2,h3{line-height:1.15;letter-spacing:-.025em}h1{font-size:clamp(24px,4vw,38px);margin:12px 0}h2{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{text-align:right;padding:9px;border-bottom:1px solid #dde5e9}th{color:#23635f;background:#eef7f6}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace}details{padding:10px 0;border-top:1px solid #dde5e9}
+summary{cursor:pointer;font-weight:600}aside{background:#fff4ec;color:#8f3a1f;padding:10px 15px;margin:10px 0}
+img{width:100%;height:auto}figure{margin:20px 0;break-inside:avoid}figcaption{font-size:13px;color:#536877}
+p{overflow-wrap:anywhere}a{color:#006e68}b{font-weight:650}
+@media print{body{background:white}main,section{padding:0}header{background:white;color:#18354b}details{break-inside:avoid}th,td{font-size:9px;padding:4px}}
+</style></head><body><main>
+{% set cfg=data.get('config',{}) %}
+{% set ds=cfg.get('dataset',data.get('dataset')) %}
+{% set policy=cfg.get('evaluation',data.get('evaluation')) %}
+{% macro fmt(x) -%}{{ '%.5g'|format(x) if x is number else '—' }}{%- endmacro %}
+{% macro stats(values) %}
+<div class="scroll"><table><thead><tr><th>Measure</th>{% for key in keys %}<th>{{ key|upper }}</th>{% endfor %}</tr></thead><tbody>
+{% for name,parts in values.items() %}{% for unit,v in parts.items() %}
+<tr><td>{{ name|upper }} · {{ unit|replace('_',' ') }}</td>{% for k in keys %}<td>{{ fmt(v.get(k)) }}</td>{% endfor %}</tr>
+{% endfor %}{% endfor %}</tbody></table></div>
+{% endmacro %}
+{% set keys=['count','rmse','mean','median','std','min','max','p90','p95','p99'] %}
+<header><small>SPATIALBENCH &nbsp; / &nbsp; 01</small>
+<h1>{{ cfg.get('name','Trajectory evaluation') }}</h1>
+{% if ds %}{{ds.name}} · {{ds.version}} / {{ds.sequence}}{% endif %}
+<p>{{ policy.association }} association · {{ policy.alignment|upper }} alignment
+{% if 'rpe' in policy.metrics %} · RPE every {{fmt(policy.delta)}} {{policy.interval}}{% endif %}</p></header>
+<section><h2>Accuracy and coverage</h2>
+{% if ds and ds.quality %}<p>{{ ds.quality }}</p>{% endif %}
+{% if data.kind=='comparison' %}{% for message in data.warnings %}<aside>{{message}}</aside>{% endfor %}{% endif %}
+<div class="scroll"><table><thead><tr><th>Run</th><th>Matched</th><th>Estimate %</th><th>Reference %</th><th>Gaps</th><th>Scale</th><th>ATE RMSE (m)</th><th>RPE RMSE (m)</th><th>RPE RMSE (°)</th></tr></thead>
+{% for name,r in runs.items() %}{% set c=r.coverage %}<tr><td><a href="#r{{loop.index}}">{{ name }}</a></td><td>{{c.matches}}</td><td>{{fmt(c.estimate_pct)}}</td><td>{{fmt(c.reference_pct)}}</td><td>{{c.gap_count}}</td><td>{{fmt(r.alignment.scale)}}</td>
+{% for metric,part in [('ate','translation_m'),('rpe','translation_m'),('rpe','rotation_deg')] %}<td>{{fmt(r.metrics.get(metric,{}).get(part,{}).get('rmse'))}}</td>{% endfor %}</tr>{% endfor %}</table></div>
+<p>Each row uses that run’s matched samples. Reference coverage counts distinct supporting rows. Gaps separate matched segments. A dash means unavailable.</p>
+{% if data.get('common') %}<h3>Common coverage · {{data.common.count}} shared samples</h3>
+<p>Alignment is fitted again on the shared observations. Each run uses the same eligible RPE pairs.</p>
+{% for name,r in data.common.runs.items() %}<p><b>{{name}}</b> · Scale {{fmt(r.alignment.scale)}}</p>{{stats(r.metrics)}}{% for w in r.warnings %}<aside>{{w}}</aside>{% endfor %}{% endfor %}{% endif %}
+<details open><summary>Evaluation settings</summary><pre>{{policy|tojson(indent=2)}}</pre></details>
+{% if ds %}<details><summary>Dataset and reference</summary><pre>{{ds|tojson(indent=2)}}</pre></details>{% endif %}</section>
+{% for name,r in runs.items() %}<section id="r{{loop.index}}"><h2>{{name}}{% if r.get("run") %} · {{r.run.algorithm}} {{r.run.version}}{% endif %}</h2>
+<p>{{r.coverage.matches}} matches from {{r.coverage.estimate_total}} estimates and {{r.coverage.reference_total}} reference rows. {{r.excluded.estimate|length}} estimates and {{r.excluded.reference|length}} reference rows excluded.</p>
+{% for warning in r.warnings %}<aside>{{warning}}</aside>{% endfor %}
+{{stats(r.metrics)}}
+{% if r.get('tracking') %}{% set t=r.tracking %}<p>{% if 'continuity_pct' in t %}Continuity <b>{{fmt(t.continuity_pct)}}%</b> across {{t.expected_samples}} expected samples. Missing {{t.missing_expected}}.{% endif %} {% if 'annotated_losses' in t %}Annotated losses {{t.annotated_losses}} · Recovery success {{fmt(t.recovery_success_pct)}}%.{% endif %}</p>{% endif %}
+{% if r.drift and r.drift.translation_pct.count %}<p>Median drift per RPE pair · {{fmt(r.drift.translation_pct.median)}}% translation and {{fmt(r.drift.rotation_deg_per_m.median)}}°/m rotation over reference distance.</p>{% endif %}
+<p>Translations in meters and angles in degrees. {{ r.alignment.method|upper }} fit uses {{r.alignment.fit_count}} samples. Scale factor {{fmt(r.alignment.scale)}}.</p>
+{% if r.gaps %}<p>Shaded spans mark gaps between matched samples.</p>{% endif %}
+{% if r.get('run',{}).get('events') %}<p>Dotted lines mark supplied events with axis coordinates.</p>{% endif %}
+{% for caption,png in plots[name] %}<figure><img alt="{{caption}}" src="data:image/png;base64,{{png}}"><figcaption>{{caption}}</figcaption></figure>{% endfor %}
+{% for key in ['tracking','drift','run','alignment','timing_abs_ns','gaps','excluded','estimate','reference','provenance'] %}{% if r.get(key) is not none %}
+<details><summary>{{key|replace('_',' ')|capitalize}}</summary><pre>{{r[key]|tojson(indent=2)}}</pre></details>{% endif %}{% endfor %}
+</section>{% endfor %}
+</main></body></html>

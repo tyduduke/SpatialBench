@@ -1,0 +1,38 @@
+schema_version: 1
+name: Three tracking profiles over 120 seconds
+dataset:
+  name: SpatialBench synthetic
+  version: "2"
+  sequence: sine-120s
+  source: examples/generate.py
+  license: Synthetic example data supplied with SpatialBench
+  sensors: {type: simulated, rate_hz: 10}
+  reference_is_schedule: true
+  quality: Analytic 10 Hz reference. Run 02 omits samples from 45.0 s through 50.9 s.
+  reference: {path: reference.tum, format: tum, frame: body, world: lab, clock: simulation, world_axes: FLU, body_axes: FLU, scale: metric}
+evaluation:
+  association: exact
+  alignment: se3
+  interval: seconds
+  delta: 1
+  endpoint_tolerance: 0.001
+  max_gap_ns: 300000000
+  metrics: [ate, rpe]
+runs:
+  - id: continuous
+    algorithm: Continuous drift
+    version: "2"
+    configuration: {drift_m_per_s: 0.025}
+    estimate: {path: continuous.tum, format: tum, frame: body, world: localA, clock: simulation, world_axes: FLU, body_axes: FLU, scale: metric}
+  - id: partial
+    algorithm: Temporary tracking loss
+    version: "2"
+    configuration: {drift_m_per_s: 0.008, dropped_samples: 60}
+    events: [{axis: 45.0, kind: loss, recovered: 51.0, label: "Simulated tracking loss"}]
+    estimate: {path: partial.tum, format: tum, frame: body, world: localB, clock: simulation, world_axes: FLU, body_axes: FLU, scale: metric}
+  - id: oscillating
+    algorithm: Periodic position and yaw errors
+    version: "1"
+    configuration: {y_amplitude_m: 0.22, y_period_s: 5, z_amplitude_m: 0.08, z_period_s: 3, yaw_amplitude_deg: 3, yaw_period_s: 4}
+    estimate: {path: oscillating.tum, format: tum, frame: body, world: localC, clock: simulation, world_axes: FLU, body_axes: FLU, scale: metric}
+
